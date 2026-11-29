@@ -6,6 +6,7 @@ AMS Hub - Empresas
 {% endblock %}
 
 {% block css_gestao %}
+<link rel="stylesheet" href="{% static 'gestao.css' %}">
 <link rel="stylesheet" href="{% static 'gestaopaginas.css' %}">
 {% endblock %}
 
@@ -105,28 +106,6 @@ Consulte as empresas parceiras do programa AMS.
         {% endif %}
     </div>
 
-    <!-- FILTROS -->
-    <form method="get" class="filtros-gestao">
-        <div class="pesquisa-gestao">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input
-                type="search"
-                name="q"
-                value="{{ pesquisa }}"
-                placeholder="Pesquisar empresa..."
-            >
-        </div>
-
-        <button type="submit" class="btn-filtrar">
-            <i class="fa-solid fa-filter"></i>
-            Filtrar
-        </button>
-
-        <a href="{% url 'empresagestao' %}" class="btn-limpar">
-            Limpar
-        </a>
-    </form>
-
     <!-- EMPRESAS -->
     <div class="lista-gestao">
 
@@ -199,16 +178,12 @@ Consulte as empresas parceiras do programa AMS.
         </div>
 
         {% empty %}
-        <div class="sem-alunos">
-            <i class="fa-solid fa-building"></i>
-            <h3>Nenhuma empresa encontrada</h3>
-            <p>
-                {% if pesquisa %}
-                    Não existem empresas para a pesquisa realizada.
-                {% else %}
-                    Nenhuma empresa foi cadastrada até o momento.
-                {% endif %}
-            </p>
+        <div class="sem-alunos text-center p-5 bg-white border rounded-4 shadow-sm w-100" style="grid-column: 1 / -1;">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 64px; height: 64px; background-color: #f4f2fb; color: #7c3aed; font-size: 1.5rem;">
+                <i class="fa-solid fa-building"></i>
+            </div>
+            <h3 class="h5 fw-bold text-dark mb-1">Nenhuma empresa encontrada</h3>
+            <p class="text-muted small mb-0">Ainda não existem empresas parceiras cadastradas no programa.</p>
         </div>
         {% endfor %}
 

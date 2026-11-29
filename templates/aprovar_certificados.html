@@ -6,16 +6,39 @@
 {% block css_gestao %}
 <link rel="stylesheet" href="{% static 'gestao.css' %}">
 <link rel="stylesheet" href="{% static 'gestaopaginas.css' %}">
+<style>
+    /* Ajuste para fazer os cards ocuparem bem o espaço e não ficarem espremidos */
+    .lista-gestao {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 20px;
+        width: 100%;
+    }
+    .estado-vazio-card {
+        grid-column: 1 / -1;
+        background: #ffffff;
+        border: 1px solid rgba(109, 40, 217, 0.12);
+        border-radius: 20px;
+        padding: 40px 20px;
+        text-align: center;
+        box-shadow: 0 10px 30px -10px rgba(26, 15, 46, 0.04);
+        margin: 10px 0;
+    }
+</style>
 {% endblock %}
 
 {% block saudacao %}Aprovação de Certificados{% endblock %}
-{% block descricao %}Aprove ou recuse os certificados enviados pelos alunos do programa.{% endblock %}
+{% block descricao %}Aprove ou recuse os comprovantes enviados pelos alunos do programa.{% endblock %}
 
 {% block menu %}
 <ul>
-    <li><a href="{% url 'coordenador' %}"><i class="fa-solid fa-house"></i><span>Dashboard</span></a></li>
+    <li><a href="{% if tipo_usuario == 'supervisor' %}{% url 'supervisor' %}{% else %}{% url 'coordenador' %}{% endif %}"><i class="fa-solid fa-house"></i><span>Dashboard</span></a></li>
+    
+    {% if tipo_usuario != 'supervisor' %}
     <li class="active"><a href="{% url 'aprovar_certificados' %}"><i class="fa-solid fa-award"></i><span>Aprovar Certificados</span></a></li>
     <li><a href="{% url 'gerenciaalunosc' %}"><i class="fa-solid fa-user-graduate"></i><span>Gerenciar Alunos</span></a></li>
+    {% endif %}
+
     <li><a href="{% url 'empresagestao' %}"><i class="fa-solid fa-building"></i><span>Empresas</span></a></li>
     <li><a href="{% url 'mentoriasgestao' %}"><i class="fa-solid fa-users"></i><span>Gerenciar Mentorias</span></a></li>
     <li><a href="{% url 'relatoriosgestao' %}"><i class="fa-solid fa-chart-column"></i><span>Relatórios</span></a></li>
@@ -55,7 +78,7 @@
                 <h3>{{ cert.curso }}</h3>
                 <p><strong>Aluno:</strong> {{ cert.id_aluno.perfil.user.get_full_name|default:cert.id_aluno.perfil.user.username }}</p>
                 <div class="informacoes">
-                    <span><i class="fa-solid fa-building"></i> {{ cert.instituicao }}</span>
+                    <span><i class="fa-solid fa-graduation-cap"></i> {{ cert.instituicao }}</span>
                     <span><i class="fa-solid fa-clock"></i> {{ cert.carga_horaria }} horas</span>
                 </div>
             </div>
@@ -158,15 +181,17 @@
             </div>
         </div>
         {% empty %}
-        <div class="sem-alunos">
-            <i class="fa-solid fa-circle-check"></i>
-            <h3>Nenhum certificado pendente</h3>
-            <p>Todos os certificados enviados já foram avaliados.</p>
+        <div class="estado-vazio-card">
+            <div style="width: 50px; height: 50px; margin: 0 auto 12px auto; background: #f4f2fb; color: #7c3aed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: #0f0a19; margin-bottom: 4px;">Nenhum certificado pendente</h3>
+            <p style="font-size: 0.85rem; color: #524b66; margin: 0;">Todos os certificados enviados já foram avaliados.</p>
         </div>
         {% endfor %}
     </div>
 
-    <div class="pagina-topo mt-5">
+    <div class="pagina-topo mt-5 pt-4 border-top">
         <div>
             <h2>Histórico de Certificados Avaliados</h2>
             <p>Certificados que já foram aprovados ou recusados.</p>
@@ -188,7 +213,7 @@
                 <h3>{{ cert.curso }}</h3>
                 <p><strong>Aluno:</strong> {{ cert.id_aluno.perfil.user.get_full_name|default:cert.id_aluno.perfil.user.username }}</p>
                 <div class="informacoes">
-                    <span><i class="fa-solid fa-building"></i> {{ cert.instituicao }}</span>
+                    <span><i class="fa-solid fa-graduation-cap"></i> {{ cert.instituicao }}</span>
                     <span><i class="fa-solid fa-clock"></i> {{ cert.carga_horaria }} horas</span>
                     {% if cert.arquivo %}
                         <span><i class="fa-solid fa-paperclip"></i> <a href="{{ cert.arquivo.url }}" target="_blank">Documento</a></span>
@@ -199,7 +224,13 @@
             </div>
         </div>
         {% empty %}
-        <p class="text-muted">Nenhum certificado avaliado no histórico.</p>
+        <div class="estado-vazio-card">
+            <div style="width: 50px; height: 50px; margin: 0 auto 12px auto; background: #f4f2fb; color: #7c3aed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: #0f0a19; margin-bottom: 4px;">Nenhum histórico encontrado</h3>
+            <p style="font-size: 0.85rem; color: #524b66; margin: 0;">Ainda não há registros de certificados avaliados no sistema.</p>
+        </div>
         {% endfor %}
     </div>
 
