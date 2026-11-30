@@ -43,6 +43,13 @@ Consulte as empresas parceiras do programa AMS.
     {% endif %}
 
     <li class="active">
+        <a href="{% url 'gerenciagestaos' %}">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Gerenciar Gestão</span>
+        </a>
+    </li>
+    
+    <li class="active">
         <a href="{% url 'empresagestao' %}">
             <i class="fa-solid fa-building"></i>
             <span>Empresas</span>

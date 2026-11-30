@@ -14,6 +14,12 @@ AMS Hub - Supervisor
         </a>
     </li>
     <li>
+        <a href="{% url 'gerenciagestaos' %}">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Gerenciar Gestão</span>
+        </a>
+    </li>
+    <li>
         <a href="{% url 'empresagestao' %}">
             <i class="fa-solid fa-building"></i>
             <span>Empresas</span>
@@ -45,7 +51,7 @@ Olá, {{ nome_usuario }}!
 {% endblock %}
 
 {% block descricao %}
-Acompanhe empresas, mentorias e os relatórios gerais do programa AMS.
+Acompanhe empresas, mentorias, equipe de gestão e os relatórios gerais do programa AMS.
 {% endblock %}
 
 {% block conteudo_especifico %}
@@ -53,11 +59,20 @@ Acompanhe empresas, mentorias e os relatórios gerais do programa AMS.
     <div class="gestao-title">
         <div>
             <h2>Visão Geral da Supervisão</h2>
-            <p>Acompanhamento das empresas parceiras e relatórios gerais.</p>
+            <p>Acompanhamento das empresas parceiras, equipe de gestão e relatórios gerais.</p>
         </div>
     </div>
 
     <div class="relatorios-grid">
+        <a href="{% url 'gerenciagestaos' %}" class="relatorio-item text-decoration-none">
+            <div class="item-icon"><i class="fa-solid fa-user-shield"></i></div>
+            <div class="item-info">
+                <strong>Gerenciar Gestão</strong>
+                <span>Cadastre e gerencie coordenadores e supervisores do sistema.</span>
+            </div>
+            <i class="fa-solid fa-chevron-right seta"></i>
+        </a>
+
         <a href="{% url 'empresagestao' %}" class="relatorio-item text-decoration-none">
             <div class="item-icon"><i class="fa-solid fa-building"></i></div>
             <div class="item-info">

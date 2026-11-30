@@ -41,6 +41,13 @@ Acompanhe as mentorias realizadas pelas empresas parceiras.
     </li>
     {% endif %}
 
+    <li class="active">
+        <a href="{% url 'gerenciagestaos' %}">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Gerenciar Gestão</span>
+        </a>
+    </li>
+    
     <li>
         <a href="{% url 'empresagestao' %}">
             <i class="fa-solid fa-building"></i>
@@ -48,7 +55,7 @@ Acompanhe as mentorias realizadas pelas empresas parceiras.
         </a>
     </li>
 
-    <li>
+    <li class="active">
         <a href="{% url 'mentoriasgestao' %}">
             <i class="fa-solid fa-users"></i>
             <span>Gerenciar Mentorias</span>
@@ -104,49 +111,6 @@ Acompanhe as mentorias realizadas pelas empresas parceiras.
         </button>
         {% endif %}
     </div>
-
-    <!-- PESQUISA E FILTROS -->
-    <form method="get" class="filtros-gestao">
-
-        <div class="pesquisa-gestao">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input
-                type="text"
-                name="q"
-                value="{{ pesquisa }}"
-                placeholder="Pesquisar mentoria..."
-            >
-        </div>
-
-        <select name="empresa" onchange="this.form.submit()">
-            <option value="">Todas as empresas</option>
-
-            {% for e in empresas %}
-            <option value="{{ e.pk }}"
-                {% if empresa_selecionada == e.pk|stringformat:"s" %}selected{% endif %}>
-                {{ e.nome }}
-            </option>
-            {% endfor %}
-        </select>
-
-        <select name="status" onchange="this.form.submit()">
-            <option value="">Todos os status</option>
-            <option value="Em breve"
-                {% if status_selecionado == "Em breve" %}selected{% endif %}>
-                Em breve
-            </option>
-            <option value="Concluída"
-                {% if status_selecionado == "Concluída" %}selected{% endif %}>
-                Concluída
-            </option>
-        </select>
-
-        <button type="submit" class="btn-filtrar">
-            <i class="fa-solid fa-filter"></i>
-            Filtrar
-        </button>
-
-    </form>
 
     <!-- LISTA DE MENTORIAS -->
     <div class="lista-gestao">
@@ -237,17 +201,12 @@ Acompanhe as mentorias realizadas pelas empresas parceiras.
 
         {% empty %}
 
-        <div class="item-card">
-            <div class="item-card-conteudo">
-                <h3>Nenhuma mentoria encontrada</h3>
-                <p>
-                    {% if pesquisa or empresa_selecionada or status_selecionado %}
-                    Não existem mentorias para os filtros selecionados.
-                    {% else %}
-                    Ainda não existem mentorias cadastradas no banco de dados.
-                    {% endif %}
-                </p>
+        <div class="sem-alunos text-center p-5 bg-white border rounded-4 shadow-sm w-100" style="grid-column: 1 / -1;">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 64px; height: 64px; background-color: #f4f2fb; color: #7c3aed; font-size: 1.5rem;">
+                <i class="fa-solid fa-users"></i>
             </div>
+            <h3 class="h5 fw-bold text-dark mb-1">Nenhuma mentoria encontrada</h3>
+            <p class="text-muted small mb-0">Ainda não existem mentorias cadastradas no programa.</p>
         </div>
 
         {% endfor %}
