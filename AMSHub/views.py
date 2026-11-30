@@ -62,7 +62,8 @@ def validar_foto(arquivo):
         return 'Use uma imagem JPG, PNG ou WEBP.'
     return None
 
-STATUS_CONCLUIDO = ('concluída', 'concluida', 'concluído', 'concluido')
+STATUS_CONCLUIDO = ('concluída', 'concluida', 'concluído', 'concluido', 'aprovada', 'aprovado')
+STATUS_EM_ANALISE = ('em análise', 'em analise', 'analise', 'análise')
 
 def nome_do_usuario(request):
     return request.user.get_full_name() or request.user.username
@@ -102,14 +103,32 @@ def atividades_do_aluno(aluno):
 def atividade_concluida(atividade):
     return (atividade.status or '').strip().lower() in STATUS_CONCLUIDO
 
-def classificar_atividades(atividades, hoje):
+def atividade_em_analise(atividade, ids_entregues=None):
+    status_norm = (atividade.status or '').strip().lower()
+    if status_norm in STATUS_CONCLUIDO:
+        return False
+    if status_norm in STATUS_EM_ANALISE:
+        return True
+    if ids_entregues and atividade.id_atividade in ids_entregues:
+        return True
+    return False
+
+def classificar_atividades(atividades, hoje, aluno=None):
     """Separa as atividades em pendentes, concluídas e em atraso."""
+    ids_entregues = set()
+    if aluno is not None:
+        ids_entregues = set(
+            EntregaAtividade.objects.filter(id_aluno=aluno).values_list('id_atividade_id', flat=True)
+        )
+
     pendentes = []
     concluidas = []
     atrasadas = []
     for atividade in atividades:
         if atividade_concluida(atividade):
             concluidas.append(atividade)
+        elif atividade_em_analise(atividade, ids_entregues):
+            pendentes.append(atividade)
         elif atividade.data_entrega and atividade.data_entrega < hoje:
             atrasadas.append(atividade)
         else:
@@ -120,6 +139,8 @@ def situacao_atividade(atividade, hoje):
     """Devolve (classe_css, texto) da situação de uma atividade."""
     if atividade_concluida(atividade):
         return 'concluida', 'Concluída'
+    if (atividade.status or '').strip().lower() in STATUS_EM_ANALISE:
+        return 'analise', 'Em análise'
     if atividade.data_entrega and atividade.data_entrega < hoje:
         return 'atraso', 'Em atraso'
     return 'pendente', 'Pendente'
@@ -140,7 +161,8 @@ def montar_pendencias(aluno, hoje):
     """Monta as listas da tela de pendências a partir do banco."""
     pendentes, _, atrasadas = classificar_atividades(
         atividades_do_aluno(aluno),
-        hoje
+        hoje,
+        aluno=aluno
     )
     em_atraso = []
     proximas = []
@@ -240,7 +262,8 @@ def resumo_do_aluno(aluno, hoje):
     """Devolve (total de horas, tem atividade em atraso) de um aluno."""
     _, concluidas, atrasadas = classificar_atividades(
         atividades_do_aluno(aluno),
-        hoje
+        hoje,
+        aluno=aluno
     )
     horas = (
         sum(p.horas for p in Participacao.objects.filter(
@@ -302,7 +325,8 @@ def aluno(request):
     atividades = list(atividades_do_aluno(aluno))
     pendentes, concluidas, atrasadas = classificar_atividades(
         atividades,
-        hoje
+        hoje,
+        aluno=aluno
     )
     
     certificados = list(Certificado.objects.filter(id_aluno=aluno))
@@ -321,11 +345,6 @@ def aluno(request):
             mes_idx = atv.data_entrega.month - 1
             aprovadas_por_mes[mes_idx] += float(atv.horas or 0)
 
-    for atv in pendentes + atrasadas:
-        if atv.data_entrega and atv.data_entrega.year == ano_atual:
-            mes_idx = atv.data_entrega.month - 1
-            pendentes_por_mes[mes_idx] += float(atv.horas or 0)
-
     for cert in certificados:
         status_cls = classe_certificado(cert.status)
         data_cert = getattr(cert, 'data_criacao', None) or hoje
@@ -333,8 +352,6 @@ def aluno(request):
             mes_idx = data_cert.month - 1
             if status_cls == 'aprovado':
                 aprovadas_por_mes[mes_idx] += float(cert.carga_horaria or 0)
-            elif status_cls in ('analise', 'pendente'):
-                pendentes_por_mes[mes_idx] += float(cert.carga_horaria or 0)
 
     for viagem in Viagem.objects.filter(id_aluno=aluno, data__year=ano_atual):
         mes_idx = viagem.data.month - 1
@@ -347,10 +364,10 @@ def aluno(request):
     aprovadas_por_mes = [round(h, 2) for h in aprovadas_por_mes]
     pendentes_por_mes = [round(h, 2) for h in pendentes_por_mes]
 
+    # CÁLCULO DAS HORAS REGISTRADAS (EFETIVAMENTE APROVADAS/CONCLUÍDAS)
     horas_mentorias = sum(p.horas for p in Participacao.objects.filter(id_aluno=aluno, presenca=True))
     horas_atividades = sum(atividade.horas for atividade in concluidas)
     horas_certificados_aprovados = sum(c.carga_horaria for c in certificados if classe_certificado(c.status) == 'aprovado')
-    horas_certificados_analise = sum(c.carga_horaria for c in certificados if classe_certificado(c.status) in ('analise', 'pendente'))
     horas_viagens = sum(viagem.horas for viagem in Viagem.objects.filter(id_aluno=aluno))
     horas_complementares = sum(hora.quantidade for hora in Horas.objects.filter(id_aluno=aluno))
     
@@ -358,13 +375,26 @@ def aluno(request):
         horas_mentorias
         + horas_atividades
         + horas_certificados_aprovados
-        + horas_certificados_analise
         + horas_viagens
         + horas_complementares
     )
     
+    # META DE HORAS TOTAIS DO CURSO / TCC
+    META_TOTAL_HORAS = 200.0
+    horas_faltantes = max(0.0, META_TOTAL_HORAS - float(total_horas))
+
+    # CÁLCULO DAS HORAS EM ANÁLISE (NÃO COMPUTADAS NO TOTAL AINDA)
+    # Inclui certificados em análise, atividades em análise e mentorias inscritas ainda não avaliadas/com presença lançada
+    horas_certificados_analise = sum(c.carga_horaria for c in certificados if classe_certificado(c.status) in ('analise', 'pendente'))
+    
+    ids_entregues_atv = set(EntregaAtividade.objects.filter(id_aluno=aluno).values_list('id_atividade_id', flat=True))
+    horas_atividades_analise = sum(atv.horas for atv in atividades if not atividade_concluida(atv) and atv.id_atividade in ids_entregues_atv)
+    
+    horas_mentorias_inscritas = sum(p.id_mentoria.carga_horaria for p in Participacao.objects.filter(id_aluno=aluno, presenca=False) if p.id_mentoria and p.id_mentoria.carga_horaria)
+
+    horas_em_analise = horas_certificados_analise + horas_atividades_analise + horas_mentorias_inscritas
+    
     certificados_pendentes = sum(1 for c in certificados if classe_certificado(c.status) != 'aprovado')
-    horas_pendentes = sum(atividade.horas for atividade in pendentes + atrasadas) + horas_certificados_analise
     atividades_mes = sum(1 for atividade in atividades if atividade.data_entrega and atividade.data_entrega.year == hoje.year and atividade.data_entrega.month == hoje.month)
     ultimas_atividades = sorted(concluidas, key=lambda a: a.id_atividade, reverse=True)[:5]
 
@@ -374,14 +404,15 @@ def aluno(request):
         'nome_usuario': nome_do_usuario(request),
         'total_horas': total_horas,
         'certificados_pendentes': certificados_pendentes,
-        'horas_pendentes': horas_pendentes,
+        'horas_faltantes': horas_faltantes,
+        'horas_em_analise': horas_em_analise,
         'atividades_mes': atividades_mes,
         'ultimas_atividades': ultimas_atividades,
         'dados_aprovadas_meses': aprovadas_por_mes,
         'dados_pendentes_meses': pendentes_por_mes,
     }
     return render(request, 'Aluno.html', contexto)
-
+    
 # ---------------------------------------------------------------------
 # PROFESSOR
 # ---------------------------------------------------------------------
@@ -1314,16 +1345,35 @@ def meusportifoliosa(request):
 def atividadesa(request):
     aluno = obter_aluno(request)
     hoje = timezone.localdate()
-    pendentes, concluidas, atrasadas = classificar_atividades(
-        atividades_do_aluno(aluno),
-        hoje
+    todas_atividades = list(atividades_do_aluno(aluno))
+
+    ids_entregues = set(
+        EntregaAtividade.objects.filter(id_aluno=aluno).values_list('id_atividade_id', flat=True)
     )
+
+    pendentes = []
+    em_analise = []
+    concluidas = []
+    atrasadas = []
+
+    for atividade in todas_atividades:
+        if atividade_concluida(atividade):
+            concluidas.append(atividade)
+        elif atividade_em_analise(atividade, ids_entregues):
+            em_analise.append(atividade)
+        elif atividade.data_entrega and atividade.data_entrega < hoje:
+            atrasadas.append(atividade)
+            pendentes.append(atividade)
+        else:
+            pendentes.append(atividade)
+
     return render(
         request,
         'aluno/atividadesa.html',
         {
             'aluno': aluno,
             'pendentes': pendentes,
+            'em_analise': em_analise,
             'concluidas': concluidas,
             'atrasadas': atrasadas,
             'nome_usuario': nome_do_usuario(request)
@@ -1337,6 +1387,11 @@ def detalhesdaatividadea(request, id_atividade):
         atividades_do_aluno(aluno),
         id_atividade=id_atividade
     )
+
+    entrega_existente = EntregaAtividade.objects.filter(
+        id_aluno=aluno,
+        id_atividade=atividade
+    ).first()
 
     if request.method == 'POST':
         tipo_envio = request.POST.get('tipo_envio', '').strip()
@@ -1362,9 +1417,9 @@ def detalhesdaatividadea(request, id_atividade):
             texto_resposta = ''
             arquivo = None
         elif tipo_envio == 'arquivo':
-            if not arquivo:
+            if not arquivo and not entrega_existente:
                 erro = 'Selecione um arquivo para enviar.'
-            elif arquivo.size > 10 * 1024 * 1024:
+            elif arquivo and arquivo.size > 10 * 1024 * 1024:
                 erro = 'O arquivo deve ter no máximo 10 MB.'
             texto_resposta = ''
             link = ''
@@ -1374,18 +1429,29 @@ def detalhesdaatividadea(request, id_atividade):
         if erro:
             messages.error(request, erro)
         else:
-            EntregaAtividade.objects.create(
-                id_aluno=aluno,
-                id_atividade=atividade,
-                texto_resposta=texto_resposta,
-                link=link,
-                arquivo=arquivo
-            )
-            atividade.status = 'Concluída'
-            atividade.save(update_fields=['status'])
-            messages.success(request, 'Atividade entregue com sucesso!')
+            if entrega_existente:
+                entrega_existente.texto_resposta = texto_resposta
+                entrega_existente.link = link
+                if arquivo:
+                    entrega_existente.arquivo = arquivo
+                entrega_existente.save()
+                if not atividade_concluida(atividade):
+                    atividade.status = 'Em análise'
+                    atividade.save(update_fields=['status'])
+                messages.success(request, 'Atividade atualizada com sucesso!')
+            else:
+                EntregaAtividade.objects.create(
+                    id_aluno=aluno,
+                    id_atividade=atividade,
+                    texto_resposta=texto_resposta,
+                    link=link,
+                    arquivo=arquivo
+                )
+                atividade.status = 'Em análise'
+                atividade.save(update_fields=['status'])
+                messages.success(request, 'Atividade enviada para análise do professor!')
 
-        return redirect('detalhesdaatividadea', id_atividade=id_atividade)
+            return redirect('atividadesa')
 
     entregas = EntregaAtividade.objects.filter(
         id_aluno=aluno,
@@ -1407,6 +1473,7 @@ def detalhesdaatividadea(request, id_atividade):
             'situacao': situacao,
             'situacao_texto': situacao_texto,
             'entregas': entregas,
+            'entrega_existente': entrega_existente,
             'nome_usuario': nome_do_usuario(request)
         }
     )
@@ -1861,9 +1928,7 @@ def atividadesp(request):
     professor_logado = obter_professor(request)
     hoje = timezone.localdate()
 
-    mentorias = Mentoria.objects.filter(
-        id_professor=professor_logado
-    ).order_by('-data', '-id_mentoria')
+    mentorias = Mentoria.objects.all().order_by('-data', '-id_mentoria')
 
     minhas = Atividade.objects.filter(
         Q(id_mentoria__id_professor=professor_logado) | Q(id_mentoria__isnull=True)
@@ -1924,6 +1989,7 @@ def atividadesp(request):
         elif status not in (
             'Pendente',
             'Em andamento',
+            'Em análise',
             'Concluída'
         ):
             erro = 'Selecione um status válido.'

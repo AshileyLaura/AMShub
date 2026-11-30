@@ -98,20 +98,20 @@ Aqui você encontra tudo sobre seus portfólios.
         <div class="card h-100">
             <i class="fa-regular fa-clock"></i>
             <div>
-                <span>Pendências</span>
-                <h2>{{ horas_pendentes|floatformat:"-2" }}H</h2>
-                <p>A serem resolvidas</p>
+                <span>Horas Faltantes</span>
+                <h2>{{ horas_faltantes|floatformat:"-2" }}H</h2>
+                <p>Para a meta de 200h</p>
             </div>
         </div>
     </div>
 
     <div class="col-xl-3 col-md-6">
         <div class="card h-100">
-            <i class="fa-solid fa-file-circle-check"></i>
+            <i class="fa-solid fa-hourglass-half"></i>
             <div>
-                <span>Atividades</span>
-                <h2>{{ atividades_mes }}</h2>
-                <p>Este mês</p>
+                <span>Em Análise</span>
+                <h2>{{ horas_em_analise|floatformat:"-2" }}H</h2>
+                <p>Aguardando aprovação</p>
             </div>
         </div>
     </div>
@@ -122,7 +122,7 @@ Aqui você encontra tudo sobre seus portfólios.
             <div>
                 <span>Horas Registradas</span>
                 <h2>{{ total_horas|floatformat:"-2" }}H</h2>
-                <p>No total</p>
+                <p>No total (Aprovadas)</p>
             </div>
         </div>
     </div>
@@ -137,7 +137,7 @@ Aqui você encontra tudo sobre seus portfólios.
             <ul>
                 {% for atividade in ultimas_atividades %}
                 <li>
-                    <span>📘 {{ atividade.titulo }}</span>
+                    <span> {{ atividade.titulo }}</span>
                     <small>
                         {% if atividade.data_entrega %}
                             {{ atividade.data_entrega|date:"d/m" }}
@@ -156,12 +156,23 @@ Aqui você encontra tudo sobre seus portfólios.
     </div>
 
     <div class="col-xl-5">
-    <div class="grafico h-100">
-        <h2>Horas Complementares</h2>
-        <!-- Passando os 12 meses reais injetados pelo Django -->
-        <canvas id="graficoHoras" data-valores="{{ dados_grafico_meses|safe }}"></canvas>
+        <div class="grafico h-100" style="background: #ffffff; border: 1px solid rgba(124, 58, 237, 0.15); border-radius: 20px; padding: 24px; box-shadow: 0 10px 30px -10px rgba(26, 15, 46, 0.05); display: flex; flex-direction: column;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid #f4f2fb; padding-bottom: 14px;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="width: 40px; height: 40px; background: rgba(124, 58, 237, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <i class="fa-solid fa-chart-pie" style="color: #7c3aed; font-size: 1.1rem;"></i>
+                    </div>
+                    <div>
+                        <h2 style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.15rem; font-weight: 700; color: #0f0a19; margin: 0;">Distribuição de Horas</h2>
+                        <p style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.88rem; color: #524b66; font-weight: 500; margin: 3px 0 0 0; line-height: 1.4;">Acompanhe o seu progresso em direção à meta de 200 horas.</p>
+                    </div>
+                </div>
+            </div>
+            <div style="position: relative; flex-grow: 1; min-height: 240px; width: 100%; display: flex; justify-content: center; align-items: center;">
+                <canvas id="graficoHoras"></canvas>
+            </div>
+        </div>
     </div>
-</div>
 
 </section>
 
@@ -171,6 +182,56 @@ Aqui você encontra tudo sobre seus portfólios.
 {% block js %}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{% static 'dashboard.js' %}"></script>
+<script>
+    const ctx = document.getElementById('graficoHoras').getContext('2d');
+    const horasRegistradas = Number("{{ total_horas|default:0 }}".replace(',', '.')) || 0;
+    const horasEmAnalise = Number("{{ horas_em_analise|default:0 }}".replace(',', '.')) || 0;
+    const horasFaltantes = Number("{{ horas_faltantes|default:0 }}".replace(',', '.')) || 0;
+
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: ['Horas Registradas', 'Em Análise', 'Horas Faltantes'],
+            datasets: [{
+                data: [horasRegistradas, horasEmAnalise, horasFaltantes],
+                backgroundColor: [
+                    '#7c3aed', // Roxo forte (Registradas)
+                    '#a78bfa', // Lilás suave (Em análise)
+                    '#e5e7eb'  // Cinza claro (Faltantes)
+                ],
+                borderColor: '#ffffff',
+                borderWidth: 3,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+                animateScale: true,
+                animateRotate: true
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    align: 'center',
+                    labels: {
+                        boxWidth: 12,
+                        boxHeight: 12,
+                        borderRadius: 6,
+                        useBorderRadius: true,
+                        font: {
+                            family: 'Plus Jakarta Sans',
+                            size: 12,
+                            weight: '600'
+                        },
+                        color: '#4b435e',
+                        padding: 24
+                    }
+                }
+            }
+        }
+    });
+</script>
 
 {% endblock %}
