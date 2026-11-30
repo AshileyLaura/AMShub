@@ -331,11 +331,18 @@ class AMShubUltimateCoverageTestCase(TestCase):
             'email': 'novo.aluno@etec.sp.gov.br',
             'senha': 'SenhaSegura123!',
             'curso': 'Informatica para Internet',
-            'turma': '2º AMS',
+            'serie': '2',
+            'turma': 'A',
             'empresa': str(empresa_parceira.pk)
         })
         self.assertEqual(response_alu.status_code, 302)
-        self.assertTrue(Aluno.objects.filter(turma='2º AMS').exists())
+        self.assertTrue(
+            Aluno.objects.filter(
+                perfil__user__email='novo.aluno@etec.sp.gov.br',
+                serie='2',
+                turma='A'
+            ).exists()
+        )
 
     def test_15_pesquisas_e_filtros_gestao(self):
         """Testa os filtros de pesquisa por parâmetro GET nas telas de gestão"""
@@ -365,3 +372,58 @@ class AMShubUltimateCoverageTestCase(TestCase):
         
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Participacao.objects.filter(id_aluno=self.aluno, id_mentoria=mentoria_passada).exists())
+
+
+        # ------------------------------------------------------------------
+    # 8. TESTES DO CADASTRO DE PROFESSORES PELA GESTÃO
+    # ------------------------------------------------------------------
+
+    def test_17_supervisor_acessa_gerenciar_gestao(self):
+        """Testa se o supervisor consegue acessar a tela de gerenciamento"""
+        self.client.login(username='sup@etec.sp.gov.br', password='123')
+
+        response = self.client.get(reverse('gerenciagestaos'))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_18_supervisor_cadastra_professor(self):
+        """Testa se o supervisor consegue cadastrar um novo professor"""
+        self.client.login(username='sup@etec.sp.gov.br', password='123')
+
+        response = self.client.post(reverse('gerenciagestaos'), {
+            'acao': 'cadastrar',
+            'nome': 'Novo Professor Teste',
+            'email': 'novoprofessor@etec.sp.gov.br',
+            'senha': 'SenhaSegura123!',
+            'tipo': 'professor'
+        })
+
+        self.assertEqual(response.status_code, 302)
+
+        usuario = User.objects.get(
+            username='novoprofessor@etec.sp.gov.br'
+        )
+
+        perfil = Perfil.objects.get(user=usuario)
+
+        self.assertEqual(perfil.tipo, 'professor')
+        self.assertTrue(
+            Professor.objects.filter(perfil=perfil).exists()
+        )
+
+    def test_19_impede_cadastro_com_email_existente(self):
+        """Testa se o sistema impede cadastrar um usuário com e-mail já utilizado"""
+        self.client.login(username='sup@etec.sp.gov.br', password='123')
+
+        quantidade_usuarios = User.objects.count()
+
+        response = self.client.post(reverse('gerenciagestaos'), {
+            'acao': 'cadastrar',
+            'nome': 'Professor Duplicado',
+            'email': 'prof@etec.sp.gov.br',
+            'senha': 'SenhaSegura123!',
+            'tipo': 'professor'
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(User.objects.count(), quantidade_usuarios)
