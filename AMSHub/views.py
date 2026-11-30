@@ -568,7 +568,7 @@ def gerenciagestaos(request):
             messages.error(request, 'Operação inválida.')
             return redirect('gerenciagestaos')
 
-        if not nome or not email or tipo not in ('coordenador', 'supervisor'):
+        if not nome or len(nome) > 150 or not email or tipo not in ('professor', 'coordenador', 'supervisor'):
             messages.error(request, 'Preencha todos os campos obrigatórios corretamente.')
             return redirect('gerenciagestaos')
 
@@ -578,35 +578,52 @@ def gerenciagestaos(request):
             messages.error(request, 'Informe um e-mail válido.')
             return redirect('gerenciagestaos')
 
+        if len(email) > 150:
+            messages.error(request, 'O e-mail deve ter até 150 caracteres.')
+            return redirect('gerenciagestaos')
+
         if acao == 'cadastrar':
             if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
                 messages.error(request, 'Este e-mail já está cadastrado.')
                 return redirect('gerenciagestaos')
+
             if not senha:
                 messages.error(request, 'Informe uma senha.')
                 return redirect('gerenciagestaos')
-            
-            # Validação de senha forte removida para permitir qualquer senha
 
             with transaction.atomic():
                 usuario = User.objects.create_user(
-                    username=email, email=email, password=senha, first_name=nome
+                    username=email,
+                    email=email,
+                    password=senha,
+                    first_name=nome
                 )
+
                 perfil = Perfil.objects.create(user=usuario, tipo=tipo)
-                if tipo == 'supervisor':
+
+                if tipo == 'professor':
+                    Professor.objects.create(perfil=perfil)
+                elif tipo == 'supervisor':
                     Supervisor.objects.create(perfil=perfil)
+
             messages.success(request, f'{tipo.capitalize()} cadastrado com sucesso!')
 
         elif acao == 'editar':
             id_perfil = request.POST.get('id_perfil', '').strip()
+
             if not id_perfil.isdigit():
                 messages.error(request, 'Registro inválido.')
                 return redirect('gerenciagestaos')
-            
-            perfil = get_object_or_404(Perfil.objects.select_related('user'), pk=int(id_perfil))
+
+            perfil = get_object_or_404(
+                Perfil.objects.select_related('user'),
+                pk=int(id_perfil)
+            )
             usuario = perfil.user
 
-            if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exclude(pk=usuario.pk).exists():
+            if User.objects.filter(
+                Q(username__iexact=email) | Q(email__iexact=email)
+            ).exclude(pk=usuario.pk).exists():
                 messages.error(request, 'Este e-mail já pertence a outro usuário.')
                 return redirect('gerenciagestaos')
 
@@ -614,18 +631,19 @@ def gerenciagestaos(request):
                 usuario.first_name = nome
                 usuario.email = email
                 usuario.username = email
+
                 if senha:
                     usuario.set_password(senha)
+
                 usuario.save()
-                
-                tipo_antigo = perfil.tipo
+
                 perfil.tipo = tipo
                 perfil.save(update_fields=['tipo'])
 
-                if tipo == 'supervisor' and tipo_antigo != 'supervisor':
+                if tipo == 'professor':
+                    Professor.objects.get_or_create(perfil=perfil)
+                elif tipo == 'supervisor':
                     Supervisor.objects.get_or_create(perfil=perfil)
-                elif tipo != 'supervisor' and hasattr(perfil, 'supervisor'):
-                    perfil.supervisor.delete()
 
             messages.success(request, 'Registro atualizado com sucesso!')
 
@@ -634,20 +652,32 @@ def gerenciagestaos(request):
     pesquisa = request.GET.get('q', '').strip()
     tipo_filtro = request.GET.get('tipo', '').strip()
 
-    perfis = Perfil.objects.filter(tipo__in=['coordenador', 'supervisor']).select_related('user').order_by('user__first_name')
+    perfis = Perfil.objects.filter(
+        tipo__in=['professor', 'coordenador', 'supervisor']
+    ).select_related('user').order_by('user__first_name')
+
     if pesquisa:
-        perfis = perfis.filter(Q(user__first_name__icontains=pesquisa) | Q(user__email__icontains=pesquisa))
-    if tipo_filtro in ('coordenador', 'supervisor'):
+        perfis = perfis.filter(
+            Q(user__first_name__icontains=pesquisa) |
+            Q(user__email__icontains=pesquisa)
+        )
+
+    if tipo_filtro in ('professor', 'coordenador', 'supervisor'):
         perfis = perfis.filter(tipo=tipo_filtro)
 
     lista_gestao = []
+
     for p in perfis:
         lista_gestao.append({
             'id': p.pk,
             'nome': p.user.get_full_name() or p.user.username,
             'email': p.user.email,
             'tipo': p.tipo,
-            'tipo_display': 'Coordenador' if p.tipo == 'coordenador' else 'Supervisor',
+            'tipo_display': {
+                'professor': 'Professor',
+                'coordenador': 'Coordenador',
+                'supervisor': 'Supervisor',
+            }[p.tipo],
         })
 
     contexto = contexto_gestao(request)
@@ -655,9 +685,11 @@ def gerenciagestaos(request):
         'gestao_usuarios': lista_gestao,
         'pesquisa': pesquisa,
         'tipo_filtro': tipo_filtro,
+        'total_professores': Perfil.objects.filter(tipo='professor').count(),
         'total_coordenadores': Perfil.objects.filter(tipo='coordenador').count(),
         'total_supervisores': Perfil.objects.filter(tipo='supervisor').count(),
     })
+
     return render(request, 'gerenciagestaos.html', contexto)
 
 @tipos_permitidos('coordenador', 'supervisor')
